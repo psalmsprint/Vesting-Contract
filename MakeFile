@@ -1,0 +1,131 @@
+# Makefile for Vesting Contract
+
+-include .env
+
+.PHONY: all test clean deploy anvil format snapshot coverage
+
+# Default target
+all: clean install build
+
+# Clean build artifacts
+clean:
+	forge clean
+
+# Install dependencies
+install:
+	forge install
+
+# Update dependencies
+update:
+	forge update
+
+# Build contracts
+build:
+	forge build
+
+# Run tests
+test:
+	forge test -vvv
+
+# Run tests with gas report
+test-gas:
+	forge test --gas-report
+
+# Run specific test
+test-contract:
+	forge test --match-contract $(contract) -vvv
+
+# Run specific test function
+test-function:
+	forge test --match-test $(test) -vvv
+
+# Fork test (requires RPC_URL in .env)
+test-fork:
+	forge test --fork-url $(RPC_URL) -vvv
+
+# Generate coverage report
+coverage:
+	forge coverage
+
+# Coverage with lcov report
+coverage-report:
+	forge coverage --report lcov
+
+# Take snapshot (for gas optimization comparison)
+snapshot:
+	forge snapshot
+
+# Format code
+format:
+	forge fmt
+
+# Check code formatting
+format-check:
+	forge fmt --check
+
+# Start local Anvil node
+anvil:
+	anvil
+
+# Deploy to Anvil local network
+deploy-anvil:
+	forge script script/DeployVesting.s.sol:DeployVesting --rpc-url http://localhost:8545 --private-key $(PRIVATE_KEY_ANVIL) --broadcast
+
+# Deploy to Sepolia testnet
+deploy-sepolia:
+	forge script script/DeployVesting.s.sol:DeployVesting --rpc-url $(SEPOLIA_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --verify --etherscan-api-key $(ETHERSCAN_API_KEY) -vvvv
+
+# Deploy to Mainnet
+deploy-mainnet:
+	forge script script/DeployVesting.s.sol:DeployVesting --rpc-url $(MAINNET_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --verify --etherscan-api-key $(ETHERSCAN_API_KEY) -vvvv
+
+# Verify contract on Etherscan
+verify:
+	forge verify-contract $(contract) $(name) --chain-id $(chain) --etherscan-api-key $(ETHERSCAN_API_KEY)
+
+# Interact with contract - Create vesting schedule
+create-schedule:
+	cast send $(CONTRACT_ADDRESS) "createVestingSchedule(address,uint256,uint256,uint256,uint256)" $(BENEFICIARY) $(AMOUNT) $(START) $(CLIFF) $(DURATION) --rpc-url $(RPC_URL) --private-key $(PRIVATE_KEY)
+
+# Interact with contract - Release tokens
+release:
+	cast send $(CONTRACT_ADDRESS) "release()" --rpc-url $(RPC_URL) --private-key $(PRIVATE_KEY)
+
+# Interact with contract - Revoke schedule
+revoke:
+	cast send $(CONTRACT_ADDRESS) "revoke(address)" $(BENEFICIARY) --rpc-url $(RPC_URL) --private-key $(PRIVATE_KEY)
+
+# Query - Get releasable amount
+get-releasable:
+	cast call $(CONTRACT_ADDRESS) "releasableAmount(address)(uint256)" $(BENEFICIARY) --rpc-url $(RPC_URL)
+
+# Query - Get vested amount
+get-vested:
+	cast call $(CONTRACT_ADDRESS) "vestedAmount(address)(uint256)" $(BENEFICIARY) --rpc-url $(RPC_URL)
+
+# Query - Get total vested
+get-total:
+	cast call $(CONTRACT_ADDRESS) "getTotalVested(address)(uint256)" $(BENEFICIARY) --rpc-url $(RPC_URL)
+
+# Query - Get released amount
+get-released:
+	cast call $(CONTRACT_ADDRESS) "getReleased(address)(uint256)" $(BENEFICIARY) --rpc-url $(RPC_URL)
+
+# Query - Check if schedule exists
+get-schedule:
+	cast call $(CONTRACT_ADDRESS) "getSchedule(address)(bool)" $(BENEFICIARY) --rpc-url $(RPC_URL)
+
+# Query - Check if revoked
+get-revoked:
+	cast call $(CONTRACT_ADDRESS) "getRevoked(address)(bool)" $(BENEFICIARY) --rpc-url $(RPC_URL)
+
+# Slither static analysis
+slither:
+	slither .
+
+mythril:
+	myth analyze src/Vesting.sol --solc-json mythril.config.json
+
+aderyn:
+	aderyn .
+
